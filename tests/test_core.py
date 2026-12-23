@@ -325,3 +325,59 @@ def test_gri_reward_sums_to_minus_gri():
     r = sum(REWARD_FUNCTIONS["gri"]([b]) for b in bg)
     assert r == pytest.approx(-glycemic_metrics(bg)["gri"] * len(bg) / 100.0)
     assert REWARD_FUNCTIONS["gri"]([120.0]) == 0.0
+
+
+# ---------------------------------------------------------------- meal anticipation
+def test_meal_features_detect_a_meal_from_cgm_alone():
+    """The three extra features fire during a meal the agent is never told about."""
+    kw = dict(patient_name="adult#001", env_seed=0, env_version="v2",
+              reward_fun=REWARD_FUNCTIONS["magni"])
+    plain = make_glucose_env(_id(), **kw)
+    env = make_glucose_env(_id(), meal_features=True, **kw)
+    assert env.observation_space.shape[0] == plain.observation_space.shape[0] + 3
+
+    obs, info = env.reset()
+    assert env.rise == 0.0 and env.since_onset is None
+    assert obs[-3] == pytest.approx(0.0) and obs[-2] == 0.0 and obs[-1] == 0.0
+    meal_step, detected_step = None, None
+    for i in range(480):
+        obs, _, term, trunc, info = env.step(np.zeros(1, np.float32))   # basal only
+        if meal_step is None and float(info.get("meal", 0.0)) > 0:
+            meal_step = i
+        if meal_step is not None and detected_step is None and env.since_onset == 0.0:
+            detected_step = i
+            assert obs[-2] > 0 and obs[-1] == pytest.approx(1.0)        # rise under way, just begun
+            break
+        if term or trunc:
+            break
+    assert meal_step is not None, "no meal in this day"
+    assert detected_step is not None, "meal not detected from CGM"
+    assert (detected_step - meal_step) * 3 <= 60                        # within an hour of the meal
+
+
+def test_base_cap_keeps_the_base_pid_at_its_tuned_cap():
+    """A wider action space for the agent must not change the base controller."""
+    from diabetes_rl.baselines import BasalPIDController
+    patient, seed, n = "child#009", 0, 150
+    raw = make_env(env_id=_id(), patient_name=patient, env_seed=seed)
+    pid = BasalPIDController(patient, max_multiplier=8.0)
+    obs, info = raw.reset()
+    pid_bg = []
+    for _ in range(n):
+        obs, *_rest, info = raw.step(pid.act(float(obs[0])))
+        pid_bg.append(info["bg"])
+
+    env = make_glucose_env(_id(), patient_name=patient, env_seed=seed, env_version="v2",
+                           reward_fun=REWARD_FUNCTIONS["magni"], residual=0.5,
+                           max_multiplier=16.0, base_cap=8.0)
+    assert (env.base_cap, env.max_multiplier) == (8.0, 16.0)
+    obs, _ = env.reset()
+    res_bg = []
+    for _ in range(n):
+        obs, *_rest, info = env.step(np.zeros(1, np.float32))
+        res_bg.append(info["bg"])
+    assert np.allclose(res_bg, pid_bg, rtol=1e-4)                       # action 0 == the tuned PID
+
+    env.reset()                                                          # but the agent may go higher
+    _, _, _, _, info = env.step(np.ones(1, np.float32))
+    assert info["dose_mult"] > 8.0

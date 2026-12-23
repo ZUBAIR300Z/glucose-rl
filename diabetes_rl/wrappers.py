@@ -215,10 +215,14 @@ class GlucoseControlWrapper(gym.Wrapper):
     CGM_SCALE = CGM_SCALE
     N_INSULIN_HIST = 4
 
+    MEAL_RISE_TAU = 60.0     # min, leak of the "rise under way" accumulator
+    MEAL_ONSET_RISE = 15.0   # mg/dL of accumulated rise that counts as a meal starting
+
     def __init__(self, env, history_len: int = 20, max_multiplier: float = 5.0,
                  reward_scale: float = 1.0, terminal_penalty: float | None = None,
-                 gamma: float = 0.99, iob_tau: float = 55.0):
+                 gamma: float = 0.99, iob_tau: float = 55.0, meal_features: bool = False):
         super().__init__(env)
+        self.meal_features = bool(meal_features)
         self.history_len = int(history_len)
         self.max_multiplier = float(max_multiplier)
         self.reward_scale = float(reward_scale)
@@ -227,7 +231,7 @@ class GlucoseControlWrapper(gym.Wrapper):
         self.iob_tau = float(iob_tau)
 
         self.action_space = gym.spaces.Box(low=-1.0, high=1.0, shape=(1,), dtype=np.float32)
-        obs_dim = self.history_len + 1 + self.N_INSULIN_HIST + 1 + 2
+        obs_dim = self.history_len + 1 + self.N_INSULIN_HIST + 1 + 2 + (3 if self.meal_features else 0)
         self.observation_space = gym.spaces.Box(low=-5.0, high=5.0, shape=(obs_dim,), dtype=np.float32)
 
         self.cgm_hist = deque(maxlen=self.history_len)
@@ -235,6 +239,8 @@ class GlucoseControlWrapper(gym.Wrapper):
         self.basal = 0.0
         self.iob = np.zeros(2)
         self.minute_of_day = 0.0
+        self.rise = 0.0            # mg/dL of glucose rise currently under way
+        self.since_onset = None    # minutes since that rise began (None = no meal detected)
 
     # -- helpers -------------------------------------------------------------
     def _iob_rel(self) -> float:
@@ -252,6 +258,33 @@ class GlucoseControlWrapper(gym.Wrapper):
             return 0.0
         return float(np.polyfit(np.arange(len(y)) * 3.0, y, 1)[0])  # mg/dL per min
 
+    def _accel(self) -> float:
+        """Change in CGM slope over the last ~15 min (mg/dL per min^2).
+
+        A meal shows up here before it shows up in the level: the slope goes
+        from flat to steeply positive. This is the earliest CGM-only signal
+        that insulin will be needed, which is what a reactive controller lacks.
+        """
+        h = list(self.cgm_hist)
+        if len(h) < 10:
+            return 0.0
+        fit = lambda y: float(np.polyfit(np.arange(len(y)) * 3.0, y, 1)[0])
+        return (fit(h[-5:]) - fit(h[-10:-5])) / 15.0
+
+    def _update_meal_state(self, minutes: float):
+        """Leaky accumulator of the rise under way, plus how long ago it began."""
+        slope = self._slope()
+        self.rise = self.rise * float(np.exp(-minutes / self.MEAL_RISE_TAU)) + max(0.0, slope) * minutes
+        if self.since_onset is not None:
+            self.since_onset += minutes
+        if self.rise >= self.MEAL_ONSET_RISE and (self.since_onset is None or self.since_onset > 120.0):
+            self.since_onset = 0.0     # a (new) meal is under way
+
+    def _meal_obs(self):
+        """accel, rise under way, and recency of its onset -- all from CGM alone."""
+        recency = 0.0 if self.since_onset is None else float(np.exp(-self.since_onset / 60.0))
+        return [np.clip(self._accel() / 0.2, -2.0, 2.0), np.clip(self.rise / 100.0, 0.0, 2.0), recency]
+
     def _set_clock(self, info):
         t = info.get("time") if info else None
         if t is not None:
@@ -265,6 +298,7 @@ class GlucoseControlWrapper(gym.Wrapper):
             np.asarray(self.mult_hist, dtype=np.float32) / self.max_multiplier,
             [self._iob_rel() / self.max_multiplier],
             [np.sin(ang), np.cos(ang)],
+            self._meal_obs() if self.meal_features else [],
         ]).astype(np.float32)
 
     def _build_obs(self) -> np.ndarray:
@@ -295,6 +329,7 @@ class GlucoseControlWrapper(gym.Wrapper):
             self.cgm_hist.append(cgm0)
         for _ in range(self.N_INSULIN_HIST):
             self.mult_hist.append(1.0)
+        self.rise, self.since_onset = 0.0, None
         self._set_clock(info)
         self._on_reset(cgm0, info)
         info = dict(info, patient_basal=self.basal)
@@ -307,6 +342,7 @@ class GlucoseControlWrapper(gym.Wrapper):
 
         self.cgm_hist.append(float(obs[0]))
         self.mult_hist.append(insulin / self.basal)
+        self._update_meal_state(float(info.get("sample_time", 3.0)))
         self._update_iob(insulin, info.get("sample_time", 3.0))
         self._set_clock(info)
         self._on_step(float(obs[0]), info)
@@ -340,10 +376,16 @@ class ResidualPIDWrapper(GlucoseControlWrapper):
     and the plain v2 agent.
     """
 
-    def __init__(self, env, residual_scale: float = 0.5, pid_kwargs: dict | None = None, **kw):
+    def __init__(self, env, residual_scale: float = 0.5, pid_kwargs: dict | None = None,
+                 base_cap: float | None = None, **kw):
         super().__init__(env, **kw)
         self.residual_scale = float(residual_scale)
         self.pid_kwargs = dict(pid_kwargs or {})
+        # The PID keeps the dose cap it was TUNED with even when the agent's
+        # action space reaches higher: raising the cap makes the PID itself
+        # worse (it doses late and then stacks), so the extra authority is the
+        # agent's alone.
+        self.base_cap = float(base_cap) if base_cap else self.max_multiplier
         n = self.observation_space.shape[0] + 2
         self.observation_space = gym.spaces.Box(low=-5.0, high=5.0, shape=(n,), dtype=np.float32)
         self.pid = None
@@ -354,7 +396,7 @@ class ResidualPIDWrapper(GlucoseControlWrapper):
         self.a_pid = multiplier_to_action(dose / self.basal, self.max_multiplier)
 
     def _on_reset(self, cgm: float, info: dict):
-        self.pid = BasalPIDController(self.patient_name, max_multiplier=self.max_multiplier,
+        self.pid = BasalPIDController(self.patient_name, max_multiplier=self.base_cap,
                                       **self.pid_kwargs)
         self._propose(cgm)
 
@@ -362,7 +404,7 @@ class ResidualPIDWrapper(GlucoseControlWrapper):
         self._propose(cgm)
 
     def _features(self) -> np.ndarray:
-        integral = self.pid.ki * self.pid.integral / self.max_multiplier if self.pid else 0.0
+        integral = self.pid.ki * self.pid.integral / self.base_cap if self.pid else 0.0
         return np.concatenate([super()._features(),
                                [self.a_pid, np.clip(integral, -2.0, 2.0)]]).astype(np.float32)
 
@@ -451,7 +493,7 @@ def make_glucose_env(env_id, patient_name="adolescent#001", reward_fun=None,
                      terminal_penalty=None, max_episode_steps=STEPS_PER_DAY,
                      env_version="v1", fresh_episodes=None, fixed_episodes=None,
                      max_multiplier=5.0, gamma=0.99, shield=False, residual=0.0,
-                     residual_base="pid"):
+                     residual_base="pid", meal_features=False, base_cap=None):
     """Build the full agent environment, identically for training and evaluation.
 
     Stacks: simglucose env -> episode control -> state/action/reward wrapper.
@@ -467,6 +509,10 @@ def make_glucose_env(env_id, patient_name="adolescent#001", reward_fun=None,
       ``residual_base``: "pid" = the tuned basal PID (ResidualPIDWrapper; use
       ``max_multiplier=8``, the cap the PID was tuned with) or "bb" = the
       meal-announced basal-bolus controller (ResidualBBWrapper).
+    * ``meal_features`` (v2): add the three CGM-only meal-anticipation features
+      (slope change, rise under way, how recently it began).
+    * ``base_cap`` (residual on the PID): dose cap of the *base* PID, when the
+      agent's action space should reach higher than the PID was tuned for.
 
     Using one factory everywhere guarantees train/eval use the exact same setup.
     """
@@ -488,9 +534,11 @@ def make_glucose_env(env_id, patient_name="adolescent#001", reward_fun=None,
     elif env_version == "v2":
         kw = dict(history_len=history_len or 20, max_multiplier=max_multiplier,
                   reward_scale=reward_scale_for(reward_fun), terminal_penalty=terminal_penalty,
-                  gamma=gamma)
+                  gamma=gamma, meal_features=meal_features)
         if residual:
             cls = {"pid": ResidualPIDWrapper, "bb": ResidualBBWrapper}[residual_base]
+            if residual_base == "pid":
+                kw["base_cap"] = base_cap
             env = cls(env, residual_scale=residual, **kw)
         else:
             env = GlucoseControlWrapper(env, **kw)

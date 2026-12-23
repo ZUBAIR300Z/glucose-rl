@@ -136,6 +136,12 @@ def main():
     p.add_argument("--residual", type=float, default=0.0,
                    help="v2: residual RL around the tuned basal PID with this residual scale "
                         "(final action = PID action + scale * agent action; 0 = off)")
+    p.add_argument("--meal-features", action="store_true",
+                   help="v2: add the three CGM-only meal-anticipation features (slope change, rise "
+                        "under way, how recently it began)")
+    p.add_argument("--base-cap", type=float, default=None,
+                   help="residual on the PID: dose cap of the BASE PID (default: --max-multiplier), "
+                        "so the agent's action space can reach higher than the PID was tuned for")
     p.add_argument("--residual-base", default="pid", choices=["pid", "bb"],
                    help="controller the residual agent corrects: the tuned basal PID (CGM only) or "
                         "meal-announced basal-bolus (dose = BB dose * (1 + scale * a); uses meal info)")
@@ -175,7 +181,8 @@ def main():
     cfg = dict(algo=args.algo, env_version=args.env_version, reward=args.reward,
                history=args.history, terminal_penalty=args.terminal_penalty,
                max_multiplier=args.max_multiplier, gamma=args.gamma, shield=args.shield,
-               residual=args.residual, residual_base=args.residual_base, learning_rate=args.learning_rate, timesteps=args.timesteps, tag=args.tag,
+               residual=args.residual, residual_base=args.residual_base,
+               meal_features=args.meal_features, base_cap=args.base_cap, learning_rate=args.learning_rate, timesteps=args.timesteps, tag=args.tag,
                train_patients=train_patients, val_patients=val_patients, test_patients=test_patients)
     with open(os.path.join(out_dir, "config.json"), "w") as f:
         json.dump(cfg, f, indent=2)

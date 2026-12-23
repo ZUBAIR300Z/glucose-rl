@@ -140,7 +140,7 @@ def main():
             if args.algo:
                 c["algo"] = args.algo
             key = lambda k: (k["env_version"], k["history"], k["max_multiplier"], k.get("residual", 0.0),
-                             k.get("residual_base", "pid"))
+                             k.get("residual_base", "pid"), bool(k.get("meal_features")), k.get("base_cap"))
             if cfg is not None and key(c) != key(cfg):
                 sys.exit("all --model paths must share the same env config to be ensembled")
             cfg = c
