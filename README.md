@@ -505,6 +505,51 @@ every *deterministic* baseline reproduces its stored per-day results exactly —
 only the random-insulin sanity floor differs, because its RNG stream changed
 with the library versions. The earlier comparisons therefore still stand.
 
+### Constrained RL: a hypoglycemia budget instead of a price (preliminary)
+
+Every reward above fixes the exchange rate between time in range and time
+low by hand — Magni's risk curve, the zone reward's −1, the GRI's 2.4. But
+the clinical target is not a price, it is a **constraint**: TBR < 4% of the
+day. `--tbr-limit 0.04` optimizes the reward subject to that budget by
+*learning* the price (Lagrangian relaxation, `diabetes_rl/constraints.py`):
+the reward becomes `r − λ·cost` with `cost = 1` on a step below 70 mg/dL,
+and λ is raised by dual ascent while the budget is exceeded and lowered
+while it is not. An agent comfortably inside the budget pays nothing for
+dosing harder; one that drifts over pays an increasing price. The constraint
+is applied during training only, so the policy that comes out is an ordinary
+policy and is scored exactly like every other one here.
+
+> **Preliminary: 2 seeds per arm, 30 test days, no extended test yet.** The
+> rest of this section's results rest on 4–5 seeds and 120 days, and this
+> project has twice watched a 30-day effect of this size reverse. Read the
+> numbers below as a reason to finish the study, not as a result.
+
+| 30 days | Seeds | TIR ↑ | TBR <70 ↓ | TBR <54 ↓ | GRI ↓ |
+|----|----|----|----|----|----|
+| Control: GRI reward, no constraint | 4 | 77.9% | 1.74% | 0.33% | 27.6 |
+| **GRI reward + TBR budget** | 2 | 78.5% | **0.83%** | **0.03%** | **25.6** |
+| Zone reward, no constraint | 4 | 77.5% | 2.45% | 0.77% | 28.9 |
+| **Zone reward + TBR budget** | 2 | 78.2% | 1.60% | 0.33% | 27.1 |
+
+Paired over the same 30 days, the GRI-reward arm cuts time below range by
+0.91 points (p = 0.003), severe lows by 0.30 (p = 0.043) and the GRI by 1.96
+(p = 0.037) against its own control, at no cost in time in range (+0.60,
+n.s.). The constraint also repairs the zone reward's weak spot — the extra
+hypoglycemia it bought with its extra time in range — cutting TBR by 0.85
+points (p = 0.009). In training, λ rises to ~4.7 while the episode TBR rate
+sits near 5–6%, i.e. the budget binds for most of the run.
+
+To finish it: seeds 2–3 of both arms, the `v4-zone-sel` control that
+separates the constraint from the GRI-based checkpoint selection, then
+ensembles and the 120-day extended test.
+
+``` bash
+python scripts/train_pooled.py --env-version v2 --residual 0.5 --reward gri \
+    --tbr-limit 0.04 --tag v4-lag-gri --seed 2
+python scripts/train_pooled.py --env-version v2 --residual 0.5 --reward zone \
+    --select-reward gri --tbr-limit 0.04 --tag v4-lag-zone --seed 2
+```
+
 ### Residual RL on top of the tuned PID
 
 Plain agents learn the whole controller from scratch and, with the Magni
@@ -851,6 +896,9 @@ tensorboard --logdir logs
 -   [x] Hybrid closed loop with the GRI reward (same as the zone reward)
 -   [ ] A less variable hybrid (more seeds, early stopping, a bolus-only
     correction)
+-   [~] Constrained RL (`--tbr-limit`): implemented and tested; 2 of 4 seeds
+    per arm run, and both arms cut hypoglycemia significantly at no cost in
+    time in range. Needs the remaining seeds and the 120-day test
 -   [ ] Avoid the remaining hyperglycemic crashes (child#008): an explicit
     high-glucose constraint, or meal announcement
 -   [ ] RecurrentPPO seed 2 and CrossQ (supported by `train_pooled.py`;
