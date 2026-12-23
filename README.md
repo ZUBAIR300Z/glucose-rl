@@ -414,6 +414,93 @@ results of every run are in [`docs/study_results/`](docs/study_results/);
 `python scripts/compare_studies.py --study-dir docs/study_results`
 regenerates the tables and figures from them.
 
+### Three attempts to beat it, and what they cost
+
+Having a controller that wins on every metric makes the next question
+sharper: *what is still missing?* The answer our own numbers point at is
+**anticipation**. Basal-bolus, which is told the carbs of every meal, crashes
+child#008 on 3 of 20 days; every CGM-only controller crashes on 8–9 of them.
+So the gap is the meal the agent cannot see coming. Three ways to close it
+were tried, each on the winning recipe (residual SAC on the tuned PID, GRI
+reward) and each over 4 training seeds:
+
+1. **Meal anticipation from the CGM curve** (`--meal-features`): three extra
+   observations — the change in CGM slope over the last 15 min (a meal shows
+   up there before it shows up in the level), a leaky accumulator of the rise
+   under way, and how recently that rise began. A unit test confirms the
+   detector fires within an hour of a meal the agent is never told about.
+2. **More dose authority** (`--max-multiplier 16 --base-cap 8`): the agent's
+   action space reaches 16× basal while the base PID keeps the 8× cap it was
+   tuned with, so the extra authority is the agent's alone.
+3. **Distributional critics** (`--algo tqc`): truncated quantile critics
+   curb the Q-overestimation that shows up in this task as over-dosing.
+
+The first two were run as a 2×2, so the features and the cap can be read
+apart (30 held-out test days per seed, mean over 4 seeds):
+
+| | dose cap 8× (tuned) | dose cap 16× |
+|----|----|----|
+| **no meal features** | 77.9% ± 0.9 TIR, 1.7% TBR, GRI 27.6 | 79.6% ± 1.3 TIR, 2.1% TBR, GRI 26.2 |
+| **meal features** | 78.8% ± 0.9 TIR, 1.2% TBR, GRI 26.0 | 76.4% ± 1.4 TIR, 3.2% TBR, GRI 30.8 |
+
+On 30 days the wider cap looked like a win: +1.7 TIR (p = 0.001) and −1.4 GRI
+(p = 0.013) against the control. **On the 120-day test it reverses.**
+
+| 120 days, seed ensembles | TIR ↑ | TBR <70 ↓ | TBR <54 ↓ | GRI ↓ | Survived | vs the control, paired |
+|----|----|----|----|----|----|----|
+| **Control** (the current best recipe) | 78.4% | **1.9%** | **0.4%** | **27.4** | 92% | – |
+| + meal features | 78.6% | 2.3% | 0.7% | 28.0 | 93% | TIR +0.15, GRI +0.68 (both n.s.) |
+| + dose cap 16× | **79.3%** | 2.9% | 1.0% | 27.9 | 95% | TIR +0.86 (p < 0.001), but TBR **+0.94** (p < 0.001), TBR<54 **+0.61** (p = 0.006), GRI **+0.55** (p = 0.027) |
+| + distributional critics (TQC) | 78.2% | 3.5% | 1.2% | 30.0 | 93% | TIR −0.21 (n.s.), but TBR **+1.55** (p < 0.001), TBR<54 **+0.80** (p < 0.001) |
+
+**None of the three is an improvement, and two of them cost safety.** The
+meal features change nothing measurable. The wider cap buys time in range by
+accepting more lows, and the Glycemia Risk Index — which weights a low two to
+three times a high — rates that as a net *loss*. TQC, chosen precisely
+because its truncated critics are supposed to curb over-dosing, nearly
+doubles time below range (3.5% vs 1.9%) and triples severe lows for no gain
+in time in range; on 30 days that difference was invisible (TBR +0.25,
+p = 0.21). Both the cap and TQC make the agent significantly worse than the
+tuned PID on hypoglycemia again, which the control is not.
+
+Two things are worth keeping from the attempt:
+
+* **The wider cap is not "a higher ceiling".** The residual scale is relative
+  to the action space, so moving the cap from 8× to 16× does not just raise
+  the maximum dose, it widens *every* correction in both directions: at
+  scale 0.5 the agent swings ±3.5× basal around the PID at cap 8 and ±7.5× at
+  cap 16. That is why the extra authority shows up as lows rather than as
+  better coverage of meals.
+* **A 30-day result of a point or two is not a result.** The cap looked
+  significant and positive on 30 days and reversed sign on 120; TQC's
+  hypoglycemia penalty was invisible on 30 days and is one of the largest
+  effects here on 120. The same lesson the extended test taught the first
+  time around, learned twice more.
+
+**Why the meal features changed nothing: the agent already anticipates.**
+`scripts/meal_response.py` aligns dose and glucose to the start of every
+unannounced meal (81 meals over the 30 test days):
+
+![Response to unannounced meals](docs/meal_response.png)
+
+Both agents front-load insulin relative to the tuned PID — 35–37% of the
+four-hour dose lands in the first hour, against 32% for the PID — and both
+then back off an hour earlier than it does, which is what keeps them out of
+the late post-meal lows. But the agent *with* the explicit detector does
+this no more than the control does (35.1% vs 36.6%). The 1 h of CGM history
+and the time-of-day features the v2 observation already carries apparently
+contain the meal signal, so a hand-built detector adds nothing. If this is
+to be pushed further, the information has to come from outside the CGM
+trace, not from a better reading of it.
+
+**A reproducibility control.** These runs were trained in a rebuilt container
+with a newer PyTorch, so the recipe was re-run from scratch as a control
+rather than compared against the stored numbers. The control reproduces the
+stored result (TIR +0.13, p = 0.12; no metric significantly different), and
+every *deterministic* baseline reproduces its stored per-day results exactly —
+only the random-insulin sanity floor differs, because its RNG stream changed
+with the library versions. The earlier comparisons therefore still stand.
+
 ### Residual RL on top of the tuned PID
 
 Plain agents learn the whole controller from scratch and, with the Magni
