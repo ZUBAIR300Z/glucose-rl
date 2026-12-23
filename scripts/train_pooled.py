@@ -37,6 +37,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from diabetes_rl.algos import ALGOS, OFF_POLICY, algo_class, make_model, zero_init_policy_head
 from diabetes_rl.cohorts import train_val_test_split
+from diabetes_rl.constraints import ConstrainedRewardWrapper, LagrangianState
 from diabetes_rl.config import env_kwargs
 from diabetes_rl.rewards import REWARD_FUNCTIONS
 from diabetes_rl.wrappers import make_glucose_env
@@ -47,18 +48,35 @@ LOGS_DIR = os.path.join(PROJECT_ROOT, "logs")
 VAL_SEED_OFFSET = 1000  # validation days never coincide with benchmark days (seeds 0..k)
 
 
-def make_train_fn(idx, train_patients, cfg, seed, round_=0):
+def make_train_fn(idx, train_patients, cfg, seed, round_=0, lag=None):
     """Factory for one training worker (its own seed -> diverse patients and days).
 
     ``round_`` > 0 after a resume: shifts the env seeds so the resumed part of
     training does not replay the days the first part already saw.
     """
     def _init():
-        return Monitor(make_glucose_env(
+        env = make_glucose_env(
             env_id=f"simglucose/pooled-train-{cfg['tag']}-s{seed}-r{round_}-w{idx}-v0",
             patient_name=train_patients, env_seed=seed * 1000 + idx + 100_000 * round_,
-            fresh_episodes=True, **env_kwargs(cfg)))
+            fresh_episodes=True, **env_kwargs(cfg))
+        if lag is not None:
+            env = ConstrainedRewardWrapper(env, lag)   # training only; eval scores the real reward
+        return Monitor(env)
     return _init
+
+
+class LogLambda(BaseCallback):
+    """Record the constraint price and the recent cost rate on the training curve."""
+
+    def __init__(self, lag):
+        super().__init__()
+        self.lag = lag
+
+    def _on_step(self) -> bool:
+        if self.n_calls % 500 == 0:
+            self.logger.record("constraint/lambda", self.lag.lam)
+            self.logger.record("constraint/tbr_rate", self.lag.last_rate)
+        return True
 
 
 class ResumeSnapshot(BaseCallback):
@@ -136,6 +154,15 @@ def main():
     p.add_argument("--residual", type=float, default=0.0,
                    help="v2: residual RL around the tuned basal PID with this residual scale "
                         "(final action = PID action + scale * agent action; 0 = off)")
+    p.add_argument("--tbr-limit", type=float, default=0.0,
+                   help="constrained RL: keep the fraction of the day below 70 mg/dL under this "
+                        "budget (e.g. 0.04 for the < 4%% consensus target); 0 = unconstrained. The "
+                        "price of a low is learned by dual ascent instead of being fixed by the reward")
+    p.add_argument("--lag-lr", type=float, default=0.5, help="dual ascent step for the constraint price")
+    p.add_argument("--lag-max", type=float, default=5.0, help="cap on the constraint price")
+    p.add_argument("--select-reward", default=None, choices=list(REWARD_FUNCTIONS),
+                   help="reward used to SCORE validation episodes (default: --reward). The "
+                        "constraint is never applied when scoring, so checkpoints stay comparable")
     p.add_argument("--meal-features", action="store_true",
                    help="v2: add the three CGM-only meal-anticipation features (slope change, rise "
                         "under way, how recently it began)")
@@ -182,7 +209,9 @@ def main():
                history=args.history, terminal_penalty=args.terminal_penalty,
                max_multiplier=args.max_multiplier, gamma=args.gamma, shield=args.shield,
                residual=args.residual, residual_base=args.residual_base,
-               meal_features=args.meal_features, base_cap=args.base_cap, learning_rate=args.learning_rate, timesteps=args.timesteps, tag=args.tag,
+               meal_features=args.meal_features, base_cap=args.base_cap,
+               tbr_limit=args.tbr_limit, lag_lr=args.lag_lr, lag_max=args.lag_max,
+               select_reward=args.select_reward, learning_rate=args.learning_rate, timesteps=args.timesteps, tag=args.tag,
                train_patients=train_patients, val_patients=val_patients, test_patients=test_patients)
     with open(os.path.join(out_dir, "config.json"), "w") as f:
         json.dump(cfg, f, indent=2)
@@ -195,13 +224,18 @@ def main():
     snap_dir, state = (None, None) if args.no_resume else find_snapshot(snap_path)
     round_ = state["round"] + 1 if state else 0
 
-    fns = [make_train_fn(i, train_patients, cfg, args.seed, round_) for i in range(args.n_envs)]
+    lag = LagrangianState(limit=args.tbr_limit, lr=args.lag_lr,
+                          lam_max=args.lag_max) if args.tbr_limit > 0 else None
+    fns = [make_train_fn(i, train_patients, cfg, args.seed, round_, lag) for i in range(args.n_envs)]
     use_subproc = args.vec_env == "subproc" or (args.vec_env == "auto" and args.n_envs > 1)
     env = SubprocVecEnv(fns) if use_subproc else DummyVecEnv(fns)
 
+    eval_kwargs = dict(env_kwargs(cfg))
+    if args.select_reward:
+        eval_kwargs["reward_fun"] = REWARD_FUNCTIONS[args.select_reward]
     eval_env = Monitor(make_glucose_env(
         env_id=f"simglucose/pooled-val-{args.tag}-s{args.seed}-v0",
-        patient_name=select_on[0], fixed_episodes=val_episodes, **env_kwargs(cfg)))
+        patient_name=select_on[0], fixed_episodes=val_episodes, **eval_kwargs))
 
     if state:
         model = algo_class(args.algo).load(os.path.join(snap_dir, "model.zip"), env=env,
@@ -230,10 +264,13 @@ def main():
     if args.resume_freq > 0:
         callbacks.append(ResumeSnapshot(snap_path, max(args.resume_freq // args.n_envs, 1), round_,
                                         save_buffer=args.algo in OFF_POLICY))
+    if lag is not None:
+        callbacks.append(LogLambda(lag))
     callbacks.append(eval_cb)
 
     print(f"\n{args.algo.upper()} [tag={args.tag}, env={args.env_version}"
-          f"{f', residual on {args.residual_base} x{args.residual:g}' if args.residual else ''}]: "
+          f"{f', residual on {args.residual_base} x{args.residual:g}' if args.residual else ''}"
+          f"{f', TBR constrained to {100 * args.tbr_limit:g}%' if lag else ''}]: "
           f"{args.timesteps:,} steps, "
           f"seed {args.seed}, reward={args.reward}, shield={args.shield}. "
           f"Best checkpoint chosen on {len(val_episodes)} fixed validation days.\n")

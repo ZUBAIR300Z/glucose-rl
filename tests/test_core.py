@@ -381,3 +381,65 @@ def test_base_cap_keeps_the_base_pid_at_its_tuned_cap():
     env.reset()                                                          # but the agent may go higher
     _, _, _, _, info = env.step(np.ones(1, np.float32))
     assert info["dose_mult"] > 8.0
+
+
+# ---------------------------------------------------------------- constrained RL
+def test_lagrangian_dual_ascent_tracks_the_budget():
+    from diabetes_rl.constraints import LagrangianState
+    st = LagrangianState(limit=0.04, lr=0.5, lam_max=2.0)
+    assert st.lam == 0.0
+    st.update(0.24)                                   # 24% of the day low: way over budget
+    assert st.lam == pytest.approx(0.1)               # price rises
+    for _ in range(100):
+        st.update(0.24)
+    assert st.lam == 2.0                              # and is capped
+    for _ in range(100):
+        st.update(0.0)                                # no lows at all
+    assert st.lam == 0.0                              # price decays back to free, never negative
+    assert st.episodes == 201
+
+
+def test_constrained_wrapper_prices_lows_and_updates_the_price():
+    import gymnasium as gym
+    from diabetes_rl.constraints import ConstrainedRewardWrapper, LagrangianState
+
+    class _Stub(gym.Env):
+        """Four steps, two of them hypoglycemic; reward -1 everywhere."""
+        observation_space = gym.spaces.Box(-1.0, 1.0, (1,), np.float32)
+        action_space = gym.spaces.Box(-1.0, 1.0, (1,), np.float32)
+
+        def reset(self, **kw):
+            self.i = 0
+            return np.zeros(1, np.float32), {}
+
+        def step(self, a):
+            bg = [100.0, 60.0, 60.0, 100.0][self.i]
+            self.i += 1
+            return np.zeros(1, np.float32), -1.0, False, self.i >= 4, {"bg": bg}
+
+    st = LagrangianState(limit=0.04, lr=0.5)
+    st.lam = 2.0
+    env = ConstrainedRewardWrapper(_Stub(), st)
+    env.reset()
+    rewards = [env.step(np.zeros(1, np.float32))[1] for _ in range(4)]
+    assert rewards == [-1.0, -3.0, -3.0, -1.0]        # lows cost an extra lambda each
+    assert st.last_rate == pytest.approx(0.5)         # 2 of 4 steps below 70
+    assert st.lam == pytest.approx(2.0 + 0.5 * (0.5 - 0.04))
+
+
+def test_constrained_wrapper_is_transparent_when_the_price_is_zero():
+    """lambda = 0 must leave training identical to the unconstrained run."""
+    from diabetes_rl.constraints import ConstrainedRewardWrapper, LagrangianState
+    kw = dict(patient_name="child#009", env_seed=0, env_version="v2",
+              reward_fun=REWARD_FUNCTIONS["gri"], residual=0.5)
+    plain = make_glucose_env(_id(), **kw)
+    wrapped = ConstrainedRewardWrapper(make_glucose_env(_id(), **kw), LagrangianState(lam0=0.0))
+    o1, _ = plain.reset()
+    o2, _ = wrapped.reset()
+    assert np.allclose(o1, o2)
+    for _ in range(60):
+        a = np.array([0.3], np.float32)
+        o1, r1, t1, c1, _ = plain.step(a)
+        o2, r2, t2, c2, i2 = wrapped.step(a)
+        assert np.allclose(o1, o2) and r1 == pytest.approx(r2) and (t1, c1) == (t2, c2)
+        assert i2["lagrange_lambda"] == 0.0

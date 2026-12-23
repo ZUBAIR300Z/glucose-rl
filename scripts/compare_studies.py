@@ -39,7 +39,7 @@ STUDY = os.path.join(ROOT, "results", "study")
 SHIELD = "__shield"
 
 ORDER = ["v1-sac", "v2-sac", "v2-sac-m8", "v2-sac-gri", "v2-tqc", "v2-crossq", "v2-ppo", "v2-rppo", "v2-tqc-shield",
-         "v2-res-sac", "v2-res1-sac", "v2-res-sac-zone", "v2-res-sac-gri", "v2-res-ppo", "v2-res-gri-ctrl", "v2-res-gri-m16", "v3-res-gri-m16s", "v3-res-gri-m8", "v3-res-gri", "v3-res-tqc-gri",
+         "v2-res-sac", "v2-res1-sac", "v2-res-sac-zone", "v2-res-sac-gri", "v2-res-ppo", "v2-res-gri-ctrl", "v2-res-gri-m16", "v3-res-gri-m16s", "v3-res-gri-m8", "v3-res-gri", "v3-res-tqc-gri", "v4-zone-sel", "v4-lag-zone", "v4-lag-gri",
          "v2-res-bb", "v2-res-bb-zone", "v2-res-bb-gri"]
 TAG_LABELS = {
     "v1-sac": "SAC, v1 env (original setup)",
@@ -65,6 +65,9 @@ TAG_LABELS = {
     "v3-res-gri-m16s": "Residual SAC, GRI reward, cap 16x, scale 0.25",
     "v3-res-gri": "Residual SAC + meal anticipation, cap 16x",
     "v3-res-tqc-gri": "Residual TQC on tuned PID, GRI reward",
+    "v4-lag-gri": "Residual SAC, GRI reward, TBR constrained < 4%",
+    "v4-lag-zone": "Residual SAC, zone reward, TBR constrained < 4%",
+    "v4-zone-sel": "Residual SAC, zone reward (no constraint)",
 }
 BASELINES = {"pid": "PID (repo)", "bpid": "PID scaled to basal, tuned",
              "basal": "Prescribed basal only", "bb": "Basal-bolus, meals announced*"}
