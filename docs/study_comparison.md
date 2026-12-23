@@ -31,6 +31,18 @@ Paired over the same patient-days (agents averaged over seeds); p from a Wilcoxo
 |   ↳ ensemble of 5 seeds (median dose) | - | 78.4 | 1.1 | 0.2 | 26 | 90% | - | TIR +23.9 (p=0.000)*; TBR -10.1 (p=0.000)* | TIR +2.4 (p=0.008)*; TBR -1.0 (p=0.128) |
 | Residual PPO on tuned PID (scale 0.5) | 3 | 72.4 ± 1.1 | 1.1 ± 0.2 | 0.2 | 32 | 84% | 3/3 | TIR +17.9 (p=0.000)*; TBR -10.1 (p=0.000)* | TIR -3.7 (p=0.002)*; TBR -1.0 (p=0.028)* |
 |   ↳ ensemble of 3 seeds (median dose) | - | 72.2 | 1.2 | 0.2 | 32 | 83% | - | TIR +17.7 (p=0.000)*; TBR -10.0 (p=0.000)* | TIR -3.9 (p=0.001)*; TBR -0.8 (p=0.028)* |
+| Residual SAC, GRI reward (control re-run) | 4 | 77.9 ± 0.9 | 1.7 ± 0.8 | 0.3 | 28 | 91% | 4/4 | TIR +23.4 (p=0.000)*; TBR -9.5 (p=0.000)* | TIR +1.8 (p=0.008)*; TBR -0.3 (p=0.695) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 78.0 | 1.5 | 0.2 | 27 | 93% | - | TIR +23.5 (p=0.000)*; TBR -9.7 (p=0.000)* | TIR +2.0 (p=0.001)*; TBR -0.5 (p=0.327) |
+| Residual SAC, GRI reward, dose cap 16x | 4 | 79.6 ± 1.3 | 2.1 ± 0.5 | 0.7 | 26 | 93% | 4/4 | TIR +25.1 (p=0.000)*; TBR -9.2 (p=0.001)* | TIR +3.6 (p=0.000)*; TBR -0.0 (p=0.929) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 80.0 | 1.8 | 0.4 | 25 | 93% | - | TIR +25.5 (p=0.000)*; TBR -9.5 (p=0.001)* | TIR +4.0 (p=0.000)*; TBR -0.3 (p=0.767) |
+| Residual SAC, GRI reward, cap 16x, scale 0.25 | 4 | 78.0 ± 0.9 | 2.2 ± 0.7 | 0.6 | 28 | 93% | 4/4 | TIR +23.4 (p=0.000)*; TBR -9.0 (p=0.001)* | TIR +1.9 (p=0.002)*; TBR +0.1 (p=0.859) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 78.5 | 1.7 | 0.5 | 27 | 93% | - | TIR +24.0 (p=0.000)*; TBR -9.5 (p=0.001)* | TIR +2.5 (p=0.001)*; TBR -0.3 (p=0.767) |
+| Residual SAC + meal anticipation, GRI reward | 4 | 78.8 ± 0.9 | 1.1 ± 0.5 | 0.3 | 26 | 91% | 4/4 | TIR +24.3 (p=0.000)*; TBR -10.1 (p=0.000)* | TIR +2.7 (p=0.006)*; TBR -0.9 (p=0.241) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 78.6 | 1.3 | 0.4 | 26 | 93% | - | TIR +24.1 (p=0.000)*; TBR -9.9 (p=0.001)* | TIR +2.6 (p=0.002)*; TBR -0.7 (p=0.263) |
+| Residual SAC + meal anticipation, cap 16x | 4 | 76.4 ± 1.4 | 3.2 ± 1.6 | 1.4 | 31 | 92% | 3/4 | TIR +21.9 (p=0.000)*; TBR -8.0 (p=0.002)* | TIR +0.4 (p=0.349); TBR +1.1 (p=0.073) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 78.4 | 2.1 | 0.9 | 27 | 90% | - | TIR +23.9 (p=0.000)*; TBR -9.1 (p=0.002)* | TIR +2.3 (p=0.003)*; TBR +0.1 (p=0.889) |
+| Residual TQC on tuned PID, GRI reward | 4 | 78.5 ± 0.8 | 2.0 ± 1.0 | 0.5 | 27 | 91% | 4/4 | TIR +24.0 (p=0.000)*; TBR -9.2 (p=0.000)* | TIR +2.5 (p=0.003)*; TBR -0.1 (p=1.000) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 78.7 | 2.0 | 0.7 | 27 | 93% | - | TIR +24.1 (p=0.000)*; TBR -9.3 (p=0.001)* | TIR +2.6 (p=0.000)*; TBR -0.1 (p=0.859) |
 | Residual SAC on basal-bolus, Magni reward* | 4 | 72.0 ± 5.8 | 1.2 ± 0.9 | 0.3 | 32 | 94% | 4/4 | TIR +17.4 (p=0.000)*; TBR -10.0 (p=0.000)* | TIR -4.1 (p=0.032)*; TBR -0.8 (p=0.422) |
 |   ↳ ensemble of 4 seeds (median dose) | - | 69.9 | 0.5 | 0.1 | 33 | 93% | - | TIR +15.4 (p=0.000)*; TBR -10.7 (p=0.000)* | TIR -6.1 (p=0.008)*; TBR -1.5 (p=0.176) |
 | Residual SAC on basal-bolus, zone reward* | 5 | 78.3 ± 3.3 | 3.0 ± 1.7 | 1.0 | 29 | 95% | 2/5 | TIR +23.8 (p=0.000)*; TBR -8.2 (p=0.002)* | TIR +2.3 (p=0.318); TBR +1.0 (p=0.492) |
@@ -69,6 +81,18 @@ Paired over the same patient-days (agents averaged over seeds); p from a Wilcoxo
 | Residual SAC on tuned PID, GRI reward: ensemble | 76% / 3.3% | 76% / 0.0% | 83% / 0.0% |
 | Residual PPO on tuned PID (scale 0.5) | 75% / 2.9% | 72% / 0.4% | 70% / 0.0% |
 | Residual PPO on tuned PID (scale 0.5): ensemble | 75% / 3.2% | 71% / 0.4% | 70% / 0.0% |
+| Residual SAC, GRI reward (control re-run) | 74% / 4.5% | 76% / 0.6% | 84% / 0.1% |
+| Residual SAC, GRI reward (control re-run): ensemble | 73% / 4.5% | 77% / 0.0% | 84% / 0.0% |
+| Residual SAC, GRI reward, dose cap 16x | 73% / 6.0% | 79% / 0.2% | 87% / 0.0% |
+| Residual SAC, GRI reward, dose cap 16x: ensemble | 74% / 5.2% | 79% / 0.1% | 87% / 0.0% |
+| Residual SAC, GRI reward, cap 16x, scale 0.25 | 72% / 6.1% | 77% / 0.4% | 85% / 0.1% |
+| Residual SAC, GRI reward, cap 16x, scale 0.25: ensemble | 73% / 5.2% | 77% / 0.0% | 85% / 0.0% |
+| Residual SAC + meal anticipation, GRI reward | 75% / 2.7% | 75% / 0.8% | 86% / 0.0% |
+| Residual SAC + meal anticipation, GRI reward: ensemble | 74% / 3.2% | 75% / 0.8% | 87% / 0.0% |
+| Residual SAC + meal anticipation, cap 16x | 70% / 7.7% | 76% / 1.1% | 83% / 0.8% |
+| Residual SAC + meal anticipation, cap 16x: ensemble | 73% / 6.4% | 78% / 0.0% | 85% / 0.0% |
+| Residual TQC on tuned PID, GRI reward | 73% / 5.2% | 76% / 0.6% | 86% / 0.2% |
+| Residual TQC on tuned PID, GRI reward: ensemble | 72% / 5.7% | 77% / 0.2% | 87% / 0.0% |
 | Residual SAC on basal-bolus, Magni reward | 73% / 1.5% | 65% / 2.0% | 77% / 0.3% |
 | Residual SAC on basal-bolus, Magni reward: ensemble | 75% / 0.0% | 61% / 1.6% | 74% / 0.0% |
 | Residual SAC on basal-bolus, zone reward | 73% / 4.6% | 75% / 3.0% | 87% / 1.6% |
@@ -109,6 +133,18 @@ Paired over the same patient-days (agents averaged over seeds); p from a Wilcoxo
 |   ↳ ensemble of 5 seeds (median dose) | - | 78.6 | 1.2 | 0.2 | 26 | 87% | - | TIR +23.5 (p=0.000)*; TBR -9.8 (p=0.000)* | TIR +2.5 (p=0.004)*; TBR -0.8 (p=0.236) |
 | Residual PPO on tuned PID (scale 0.5) | 3 | 72.4 ± 1.1 | 1.1 ± 0.2 | 0.2 | 32 | 83% | 3/3 | TIR +17.3 (p=0.000)*; TBR -9.9 (p=0.000)* | TIR -3.7 (p=0.002)*; TBR -0.8 (p=0.043)* |
 |   ↳ ensemble of 3 seeds (median dose) | - | 72.2 | 1.2 | 0.2 | 32 | 83% | - | TIR +17.1 (p=0.000)*; TBR -9.8 (p=0.000)* | TIR -3.9 (p=0.001)*; TBR -0.8 (p=0.028)* |
+| Residual SAC, GRI reward (control re-run) | 4 | 77.9 ± 0.9 | 1.7 ± 0.8 | 0.3 | 28 | 90% | 4/4 | TIR +22.9 (p=0.000)*; TBR -9.3 (p=0.000)* | TIR +1.8 (p=0.009)*; TBR -0.3 (p=0.638) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 78.2 | 1.6 | 0.2 | 27 | 90% | - | TIR +23.2 (p=0.000)*; TBR -9.5 (p=0.000)* | TIR +2.1 (p=0.001)*; TBR -0.4 (p=0.401) |
+| Residual SAC, GRI reward, dose cap 16x | 4 | 79.6 ± 1.3 | 2.1 ± 0.4 | 0.7 | 26 | 93% | 4/4 | TIR +24.6 (p=0.000)*; TBR -9.0 (p=0.001)* | TIR +3.5 (p=0.000)*; TBR +0.1 (p=0.959) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 79.9 | 1.8 | 0.5 | 26 | 93% | - | TIR +24.9 (p=0.000)*; TBR -9.2 (p=0.001)* | TIR +3.9 (p=0.000)*; TBR -0.2 (p=0.859) |
+| Residual SAC, GRI reward, cap 16x, scale 0.25 | 4 | 77.9 ± 0.9 | 2.2 ± 0.8 | 0.7 | 28 | 93% | 4/4 | TIR +22.9 (p=0.000)*; TBR -8.8 (p=0.001)* | TIR +1.8 (p=0.002)*; TBR +0.2 (p=0.657) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 78.5 | 1.7 | 0.5 | 27 | 93% | - | TIR +23.5 (p=0.000)*; TBR -9.3 (p=0.001)* | TIR +2.4 (p=0.001)*; TBR -0.2 (p=0.953) |
+| Residual SAC + meal anticipation, GRI reward | 4 | 78.8 ± 0.9 | 1.1 ± 0.5 | 0.3 | 26 | 91% | 4/4 | TIR +23.7 (p=0.000)*; TBR -9.9 (p=0.000)* | TIR +2.7 (p=0.006)*; TBR -0.9 (p=0.241) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 78.6 | 1.3 | 0.4 | 27 | 93% | - | TIR +23.6 (p=0.000)*; TBR -9.7 (p=0.001)* | TIR +2.5 (p=0.002)*; TBR -0.7 (p=0.263) |
+| Residual SAC + meal anticipation, cap 16x | 4 | 76.4 ± 1.6 | 3.2 ± 1.7 | 1.4 | 31 | 91% | 3/4 | TIR +21.4 (p=0.000)*; TBR -7.8 (p=0.002)* | TIR +0.3 (p=0.360); TBR +1.3 (p=0.030)* |
+|   ↳ ensemble of 4 seeds (median dose) | - | 78.3 | 2.1 | 0.9 | 27 | 90% | - | TIR +23.3 (p=0.000)*; TBR -8.9 (p=0.002)* | TIR +2.3 (p=0.004)*; TBR +0.1 (p=1.000) |
+| Residual TQC on tuned PID, GRI reward | 4 | 78.4 ± 0.9 | 2.1 ± 1.1 | 0.5 | 28 | 89% | 4/4 | TIR +23.4 (p=0.000)*; TBR -8.9 (p=0.000)* | TIR +2.3 (p=0.006)*; TBR +0.2 (p=0.594) |
+|   ↳ ensemble of 4 seeds (median dose) | - | 78.7 | 2.0 | 0.7 | 27 | 90% | - | TIR +23.7 (p=0.000)*; TBR -9.0 (p=0.001)* | TIR +2.6 (p=0.000)*; TBR +0.0 (p=0.859) |
 | Residual SAC on basal-bolus, Magni reward* | 4 | 71.2 ± 6.0 | 1.0 ± 0.7 | 0.3 | 33 | 92% | 4/4 | TIR +16.2 (p=0.000)*; TBR -10.0 (p=0.000)* | TIR -4.9 (p=0.026)*; TBR -1.0 (p=0.382) |
 |   ↳ ensemble of 4 seeds (median dose) | - | 68.7 | 0.4 | 0.0 | 34 | 93% | - | TIR +13.7 (p=0.000)*; TBR -10.6 (p=0.000)* | TIR -7.4 (p=0.003)*; TBR -1.5 (p=0.176) |
 | Residual SAC on basal-bolus, zone reward* | 5 | 76.2 ± 3.1 | 2.4 ± 1.3 | 0.9 | 31 | 93% | 5/5 | TIR +21.2 (p=0.000)*; TBR -8.6 (p=0.003)* | TIR +0.1 (p=0.808); TBR +0.4 (p=0.831) |
@@ -147,6 +183,18 @@ Paired over the same patient-days (agents averaged over seeds); p from a Wilcoxo
 | Residual SAC on tuned PID, GRI reward: ensemble | 76% / 3.5% | 76% / 0.0% | 83% / 0.0% |
 | Residual PPO on tuned PID (scale 0.5) | 75% / 3.1% | 72% / 0.3% | 70% / 0.0% |
 | Residual PPO on tuned PID (scale 0.5): ensemble | 75% / 3.2% | 71% / 0.4% | 70% / 0.0% |
+| Residual SAC, GRI reward (control re-run) | 74% / 4.6% | 76% / 0.5% | 84% / 0.1% |
+| Residual SAC, GRI reward (control re-run): ensemble | 73% / 4.7% | 77% / 0.0% | 84% / 0.0% |
+| Residual SAC, GRI reward, dose cap 16x | 73% / 6.0% | 79% / 0.2% | 87% / 0.0% |
+| Residual SAC, GRI reward, dose cap 16x: ensemble | 74% / 5.3% | 79% / 0.1% | 87% / 0.0% |
+| Residual SAC, GRI reward, cap 16x, scale 0.25 | 72% / 6.2% | 77% / 0.4% | 85% / 0.1% |
+| Residual SAC, GRI reward, cap 16x, scale 0.25: ensemble | 73% / 5.2% | 77% / 0.0% | 85% / 0.0% |
+| Residual SAC + meal anticipation, GRI reward | 75% / 2.6% | 75% / 0.7% | 86% / 0.0% |
+| Residual SAC + meal anticipation, GRI reward: ensemble | 74% / 3.1% | 75% / 0.8% | 87% / 0.0% |
+| Residual SAC + meal anticipation, cap 16x | 70% / 7.9% | 76% / 1.1% | 83% / 0.7% |
+| Residual SAC + meal anticipation, cap 16x: ensemble | 73% / 6.4% | 78% / 0.0% | 85% / 0.0% |
+| Residual TQC on tuned PID, GRI reward | 73% / 5.7% | 76% / 0.6% | 86% / 0.2% |
+| Residual TQC on tuned PID, GRI reward: ensemble | 72% / 5.9% | 77% / 0.2% | 86% / 0.0% |
 | Residual SAC on basal-bolus, Magni reward | 73% / 1.1% | 65% / 1.8% | 76% / 0.1% |
 | Residual SAC on basal-bolus, Magni reward: ensemble | 73% / 0.0% | 61% / 1.3% | 72% / 0.0% |
 | Residual SAC on basal-bolus, zone reward | 72% / 3.1% | 72% / 2.9% | 84% / 1.2% |

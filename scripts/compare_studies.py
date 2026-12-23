@@ -39,7 +39,7 @@ STUDY = os.path.join(ROOT, "results", "study")
 SHIELD = "__shield"
 
 ORDER = ["v1-sac", "v2-sac", "v2-sac-m8", "v2-sac-gri", "v2-tqc", "v2-crossq", "v2-ppo", "v2-rppo", "v2-tqc-shield",
-         "v2-res-sac", "v2-res1-sac", "v2-res-sac-zone", "v2-res-sac-gri", "v2-res-ppo", "v2-res-gri-ctrl", "v2-res-gri-m16", "v3-res-gri-m8", "v3-res-gri", "v3-res-tqc-gri",
+         "v2-res-sac", "v2-res1-sac", "v2-res-sac-zone", "v2-res-sac-gri", "v2-res-ppo", "v2-res-gri-ctrl", "v2-res-gri-m16", "v3-res-gri-m16s", "v3-res-gri-m8", "v3-res-gri", "v3-res-tqc-gri",
          "v2-res-bb", "v2-res-bb-zone", "v2-res-bb-gri"]
 TAG_LABELS = {
     "v1-sac": "SAC, v1 env (original setup)",
@@ -62,7 +62,8 @@ TAG_LABELS = {
     "v2-res-gri-ctrl": "Residual SAC, GRI reward (control re-run)",
     "v2-res-gri-m16": "Residual SAC, GRI reward, dose cap 16x",
     "v3-res-gri-m8": "Residual SAC + meal anticipation, GRI reward",
-    "v3-res-gri": "Residual SAC + meal anticipation, GRI reward, cap 16x",
+    "v3-res-gri-m16s": "Residual SAC, GRI reward, cap 16x, scale 0.25",
+    "v3-res-gri": "Residual SAC + meal anticipation, cap 16x",
     "v3-res-tqc-gri": "Residual TQC on tuned PID, GRI reward",
 }
 BASELINES = {"pid": "PID (repo)", "bpid": "PID scaled to basal, tuned",

@@ -238,11 +238,12 @@ alone would not fix. Methodology fixes are on by default; everything that
 would change the original setup is **opt-in** (`--env-version v2`, `--algo`,
 `--shield`), so the v1 results stay reproducible.
 
-> **Status:** 59 training runs completed: the 21 runs of the first v2 study,
+> **Status:** 83 training runs completed: the 21 runs of the first v2 study,
 > seed 4 of v2-SAC and of the 8x-cap variant, 3 plain-SAC runs with the GRI
-> reward, and 33 residual-RL runs (4
-> more were stopped as failed; RecurrentPPO seed 2 and CrossQ were not run).
-> All models were trained and scored with the code in this repository.
+> reward, 33 residual-RL runs, and 24 runs of the three attempts to beat the
+> best model described below (4 more were stopped as failed; RecurrentPPO
+> seed 2 and CrossQ were not run). All models were trained and scored with
+> the code in this repository.
 
 ### Results: held-out test patients (6 patients × 5 days)
 
@@ -469,8 +470,11 @@ Two things are worth keeping from the attempt:
   to the action space, so moving the cap from 8× to 16× does not just raise
   the maximum dose, it widens *every* correction in both directions: at
   scale 0.5 the agent swings ±3.5× basal around the PID at cap 8 and ±7.5× at
-  cap 16. That is why the extra authority shows up as lows rather than as
-  better coverage of meals.
+  cap 16. A fourth run settles it: at cap 16 with the residual scale halved
+  to 0.25, so the swing matches the control's, the gain disappears
+  (78.0% ± 0.9 TIR vs the control's 77.9% ± 0.9; +0.09 paired, n.s.). The
+  extra *ceiling* does nothing; the extra *swing* buys time in range and
+  pays for it in lows.
 * **A 30-day result of a point or two is not a result.** The cap looked
   significant and positive on 30 days and reversed sign on 120; TQC's
   hypoglycemia penalty was invisible on 30 days and is one of the largest
